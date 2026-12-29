@@ -221,3 +221,11 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+data/
+*.pth
+*.pt
+*.mat
+*.tar
+*.zip
+__pycache__/
