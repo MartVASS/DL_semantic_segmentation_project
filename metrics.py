@@ -1,4 +1,5 @@
 import torch
+import time
 
 class SegmentationMetrics:
     """Calcule Pixel Accuracy, Mean Accuracy et mIoU via une matrice de confusion globale."""
@@ -53,3 +54,33 @@ class SegmentationMetrics:
             "mean_acc": mean_acc,
             "iou_per_class": iou.numpy(),
         }
+
+
+
+    @torch.no_grad()
+    def measure_forward_time(model, input_shape=(1, 3, 256, 256), device=None, warmup=10, runs=50):
+        """Mesure le temps moyen d'une passe forward (en millisecondes) sur GPU ou CPU."""
+        if device is None:
+            device = next(model.parameters()).device
+
+        model.eval()
+        x = torch.randn(*input_shape, device=device)
+
+        # 1. Warm-up (pour ne pas fausser la mesure)
+        for _ in range(warmup):
+            _ = model(x)
+        if device.type == "cuda":
+            torch.cuda.synchronize()
+
+        # 2. Mesure réelle
+        t0 = time.perf_counter()
+        for _ in range(runs):
+            _ = model(x)
+        if device.type == "cuda":
+            torch.cuda.synchronize()
+        total_time = time.perf_counter() - t0
+
+        avg_ms = (total_time / runs) * 1000.0
+        fps = runs / total_time
+        print(f"Forward time {tuple(input_shape)} | {avg_ms:.2f} ms/batch ({fps:.1f} batch/s)")
+        return avg_ms
