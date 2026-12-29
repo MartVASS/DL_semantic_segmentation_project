@@ -53,41 +53,41 @@ class FCNAlexNet(nn.Module):
             self._copy_fc_weights(alexnet)
         self._init_weights()
 
-def _copy_fc_weights(self, alexnet):
-        """Copie les poids pré-entraînés des Linear fc6 et fc7 dans les Conv2d."""
-        # Dans torchvision AlexNet: classifier[1] = fc6, classifier[4] = fc7
-        fc6_orig = alexnet.classifier[1]
-        fc7_orig = alexnet.classifier[4]
+    def _copy_fc_weights(self, alexnet):
+            """Copie les poids pré-entraînés des Linear fc6 et fc7 dans les Conv2d."""
+            # Dans torchvision AlexNet: classifier[1] = fc6, classifier[4] = fc7
+            fc6_orig = alexnet.classifier[1]
+            fc7_orig = alexnet.classifier[4]
 
-        self.fc6.weight.data.copy_(fc6_orig.weight.data.view(self.fc6.weight.size()))
-        self.fc6.bias.data.copy_(fc6_orig.bias.data.view(self.fc6.bias.size()))
+            self.fc6.weight.data.copy_(fc6_orig.weight.data.view(self.fc6.weight.size()))
+            self.fc6.bias.data.copy_(fc6_orig.bias.data.view(self.fc6.bias.size()))
 
-        self.fc7.weight.data.copy_(fc7_orig.weight.data.view(self.fc7.weight.size()))
-        self.fc7.bias.data.copy_(fc7_orig.bias.data.view(self.fc7.bias.size()))
+            self.fc7.weight.data.copy_(fc7_orig.weight.data.view(self.fc7.weight.size()))
+            self.fc7.bias.data.copy_(fc7_orig.bias.data.view(self.fc7.bias.size()))
 
-def _init_weights(self):
-        # score_fr à zéro (comme dans le code Caffe officiel des auteurs)
-        nn.init.zeros_(self.score_fr.weight)
-        nn.init.zeros_(self.score_fr.bias)
+    def _init_weights(self):
+            # score_fr à zéro (comme dans le code Caffe officiel des auteurs)
+            nn.init.zeros_(self.score_fr.weight)
+            nn.init.zeros_(self.score_fr.bias)
 
-        # Upsampling initialisé en bilinéaire
-        weight = get_upsampling_weight(
-            self.upscore.in_channels, self.upscore.out_channels, self.upscore.kernel_size[0]
-        )
-        self.upscore.weight.data.copy_(weight)
+            # Upsampling initialisé en bilinéaire
+            weight = get_upsampling_weight(
+                self.upscore.in_channels, self.upscore.out_channels, self.upscore.kernel_size[0]
+            )
+            self.upscore.weight.data.copy_(weight)
 
-def forward(self, x):
-        h_in, w_in = x.shape[2], x.shape[3]
+    def forward(self, x):
+            h_in, w_in = x.shape[2], x.shape[3]
 
-        h = self.features(x)
-        h = self.drop6(self.relu6(self.fc6(h)))
-        h = self.drop7(self.relu7(self.fc7(h)))
-        h = self.score_fr(h)
-        h = self.upscore(h)
+            h = self.features(x)
+            h = self.drop6(self.relu6(self.fc6(h)))
+            h = self.drop7(self.relu7(self.fc7(h)))
+            h = self.score_fr(h)
+            h = self.upscore(h)
 
-        # Crop centré pour revenir exactement à (h_in, w_in)
-        offset_h = (h.shape[2] - h_in) // 2
-        offset_w = (h.shape[3] - w_in) // 2
-        h = h[:, :, offset_h : offset_h + h_in, offset_w : offset_w + w_in]
+            # Crop centré pour revenir exactement à (h_in, w_in)
+            offset_h = (h.shape[2] - h_in) // 2
+            offset_w = (h.shape[3] - w_in) // 2
+            h = h[:, :, offset_h : offset_h + h_in, offset_w : offset_w + w_in]
 
-        return h
+            return h
