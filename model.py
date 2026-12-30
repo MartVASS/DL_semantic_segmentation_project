@@ -91,3 +91,77 @@ class FCNAlexNet(nn.Module):
             h = h[:, :, offset_h : offset_h + h_in, offset_w : offset_w + w_in]
 
             return h
+
+class FCNVGG16(nn.Module):
+    """Adaptation FCN-32s de VGG-16 (Long et al., 2015)."""
+    def __init__(self, num_classes=21, pretrained=True):
+        super().__init__()
+        weights = models.VGG16_Weights.DEFAULT if pretrained else None
+        vgg16 = models.vgg16(weights=weights)
+
+        # 1. Backbone convolutionnel (stride total = 32)
+        self.features = vgg16.features
+        # Padding=100 sur la toute première conv (fidèle à l'article)
+        self.features[0].padding = (100, 100)
+
+        # 2. Remplacement des couches Linear (fc6, fc7) par des Conv2d
+        # fc6: Linear(512*7*7 -> 4096) => Conv2d(512, 4096, kernel_size=7)
+        self.fc6 = nn.Conv2d(512, 4096, kernel_size=7)
+        self.relu6 = nn.ReLU(inplace=True)
+        self.drop6 = nn.Dropout2d()
+
+        # fc7: Linear(4096 -> 4096) => Conv2d(4096, 4096, kernel_size=1)
+        self.fc7 = nn.Conv2d(4096, 4096, kernel_size=1)
+        self.relu7 = nn.ReLU(inplace=True)
+        self.drop7 = nn.Dropout2d()
+
+        # score_fr: projection vers les classes du dataset
+        self.score_fr = nn.Conv2d(4096, num_classes, kernel_size=1)
+
+        # 3. Upsampling x32 (déconvolution)
+        self.upscore = nn.ConvTranspose2d(
+            num_classes, num_classes, kernel_size=64, stride=32, bias=False
+        )
+
+        # 4. Initialisation des poids
+        if pretrained:
+            self._copy_fc_weights(vgg16)
+        self._init_weights()
+
+    def _copy_fc_weights(self, vgg16):
+        """Copie les poids pré-entraînés de fc6 (classifier[0]) et fc7 (classifier[3])."""
+        fc6_orig = vgg16.classifier[0]
+        fc7_orig = vgg16.classifier[3]
+
+        self.fc6.weight.data.copy_(fc6_orig.weight.data.view(self.fc6.weight.size()))
+        self.fc6.bias.data.copy_(fc6_orig.bias.data.view(self.fc6.bias.size()))
+
+        self.fc7.weight.data.copy_(fc7_orig.weight.data.view(self.fc7.weight.size()))
+        self.fc7.bias.data.copy_(fc7_orig.bias.data.view(self.fc7.bias.size()))
+
+    def _init_weights(self):
+        # score_fr initialisé à 0
+        nn.init.zeros_(self.score_fr.weight)
+        nn.init.zeros_(self.score_fr.bias)
+
+        # Upsampling initialisé en interpolation bilinéaire
+        weight = get_upsampling_weight(
+            self.upscore.in_channels, self.upscore.out_channels, self.upscore.kernel_size[0]
+        )
+        self.upscore.weight.data.copy_(weight)
+
+    def forward(self, x):
+        h_in, w_in = x.shape[2], x.shape[3]
+
+        h = self.features(x)
+        h = self.drop6(self.relu6(self.fc6(h)))
+        h = self.drop7(self.relu7(self.fc7(h)))
+        h = self.score_fr(h)
+        h = self.upscore(h)
+
+        # Crop centré pour revenir exactement à (h_in, w_in)
+        offset_h = (h.shape[2] - h_in) // 2
+        offset_w = (h.shape[3] - w_in) // 2
+        h = h[:, :, offset_h : offset_h + h_in, offset_w : offset_w + w_in]
+
+        return h

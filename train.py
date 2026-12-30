@@ -48,7 +48,7 @@ def run_training(
     model,
     dataset_name="voc2011",
     epochs=20,
-    batch_size=8,
+    batch_size=20,
     lr=1e-3,
     momentum=0.9,
     weight_decay=5e-4,
