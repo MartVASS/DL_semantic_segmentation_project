@@ -165,3 +165,75 @@ class FCNVGG16(nn.Module):
         h = h[:, :, offset_h : offset_h + h_in, offset_w : offset_w + w_in]
 
         return h
+
+class FCNGoogLeNet(nn.Module):
+    """Adaptation FCN-32s de GoogLeNet / Inception v1 (Long et al., 2015)."""
+    def __init__(self, num_classes=21, pretrained=True):
+        super().__init__()
+        weights = models.GoogLeNet_Weights.DEFAULT if pretrained else None
+        # aux_logits=False pour ne garder que la branche principale en FCN
+        googlenet = models.googlenet(
+            weights=weights,
+            aux_logits=False,
+            transform_input=False,
+        )
+
+        # 1. Backbone convolutionnel jusqu'à inception5b (stride total = 32, 1024 canaux)
+        # On retire avgpool, dropout et fc (les 3 derniers modules de GoogLeNet)
+        self.features = nn.Sequential(
+            googlenet.conv1,
+            googlenet.maxpool1,
+            googlenet.conv2,
+            googlenet.conv3,
+            googlenet.maxpool2,
+            googlenet.inception3a,
+            googlenet.inception3b,
+            googlenet.maxpool3,
+            googlenet.inception4a,
+            googlenet.inception4b,
+            googlenet.inception4c,
+            googlenet.inception4d,
+            googlenet.inception4e,
+            googlenet.maxpool4,
+            googlenet.inception5a,
+            googlenet.inception5b,
+        )
+
+        # 2. Tête de classification 1x1 (remplace le Linear 1024 -> num_classes)
+        self.drop = nn.Dropout2d(p=0.5)
+        self.score_fr = nn.Conv2d(1024, num_classes, kernel_size=1)
+
+        # 3. Upsampling x32 (déconvolution)
+        self.upscore = nn.ConvTranspose2d(
+            num_classes, num_classes, kernel_size=64, stride=32, bias=False
+        )
+
+        self._init_weights()
+
+    def _init_weights(self):
+        # score_fr initialisée à 0 (comme dans l'article)
+        nn.init.zeros_(self.score_fr.weight)
+        nn.init.zeros_(self.score_fr.bias)
+
+        # Upsampling initialisé en interpolation bilinéaire
+        weight = get_upsampling_weight(
+            self.upscore.in_channels,
+            self.upscore.out_channels,
+            self.upscore.kernel_size[0],
+        )
+        self.upscore.weight.data.copy_(weight)
+
+    def forward(self, x):
+        h_in, w_in = x.shape[2], x.shape[3]
+
+        h = self.features(x)
+        h = self.drop(h)
+        h = self.score_fr(h)
+        h = self.upscore(h)
+
+        # Crop centré pour revenir exactement à (h_in, w_in)
+        offset_h = (h.shape[2] - h_in) // 2
+        offset_w = (h.shape[3] - w_in) // 2
+        h = h[:, :, offset_h : offset_h + h_in, offset_w : offset_w + w_in]
+
+        return h
