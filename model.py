@@ -174,7 +174,6 @@ class FCNGoogLeNet(nn.Module):
         # aux_logits=False pour ne garder que la branche principale en FCN
         googlenet = models.googlenet(
             weights=weights,
-            aux_logits=False,
             transform_input=False,
         )
 
