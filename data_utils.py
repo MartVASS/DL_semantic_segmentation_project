@@ -86,7 +86,7 @@ class VOC2011Dataset(Dataset):
         return img, lbl
 
 
-def get_dataloaders(name, batch_size=4, num_workers=2, voc_size=(256, 256)):
+def get_dataloaders(name, batch_size=4, num_workers=0, voc_size=(256, 256)):
     """Retourne (train_loader, val_loader, num_classes) pour le dataset demandé."""
     name = name.lower()
 
