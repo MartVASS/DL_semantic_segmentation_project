@@ -167,11 +167,10 @@ class FCNVGG16(nn.Module):
         return h
 
 class FCNGoogLeNet(nn.Module):
-    """Adaptation FCN-32s de GoogLeNet / Inception v1 (Long et al., 2015)."""
+    """Adaptation de GoogLeNet"""
     def __init__(self, num_classes=21, pretrained=True):
         super().__init__()
         weights = models.GoogLeNet_Weights.DEFAULT if pretrained else None
-        # aux_logits=False pour ne garder que la branche principale en FCN
         googlenet = models.googlenet(
             weights=weights,
             transform_input=False,

@@ -4,6 +4,7 @@ import torch
 from torch.utils.data import Dataset, DataLoader
 from PIL import Image
 from torchvision import transforms
+from torchvision.datasets import SBDataset
 
 # Normalisation ImageNet (indispensable avec un backbone VGG-16 pré-entraîné)
 IMAGENET_MEAN = [0.485, 0.456, 0.406]
@@ -95,6 +96,34 @@ def get_dataloaders(name, batch_size=4, num_workers=2, voc_size=(256, 256)):
         val_ds = VOC2011Dataset(root, split="val", target_size=voc_size)
         num_classes = 21
 
+    elif name == "voc_sbd":
+        # Transformations alignées sur voc_size (H, W) et normalisation ImageNet
+        img_tf = transforms.Compose([
+            transforms.Resize(voc_size, interpolation=transforms.InterpolationMode.BILINEAR),
+            transforms.ToTensor(),
+            transforms.Normalize(mean=IMAGENET_MEAN, std=IMAGENET_STD),
+        ])
+
+        def mask_tf(mask):
+            h, w = voc_size
+            mask = mask.resize((w, h), resample=Image.NEAREST)
+            return torch.as_tensor(np.array(mask), dtype=torch.long)
+
+        # Entraînement : 8 498 images de SBD (téléchargé en local sur Colab)
+        train_ds = SBDataset(
+            root="/content/data/sbd",
+            image_set="train",
+            mode="segmentation",
+            download=True,
+            transform=img_tf,
+            target_transform=mask_tf,
+        )
+
+        # Validation : VOC 2011 val (pour comparer directement avec tes scores précédents)
+        voc_root = "/content/data/TrainVal/VOCdevkit/VOC2011"
+        val_ds = VOC2011Dataset(voc_root, split="val", target_size=voc_size)
+        num_classes = 21
+
     elif name == "nyud":
         root = "/content/data/nyud"
         train_ds = SegmentationDataset(root, split="train")
@@ -108,7 +137,9 @@ def get_dataloaders(name, batch_size=4, num_workers=2, voc_size=(256, 256)):
         num_classes = 33
 
     else:
-        raise ValueError(f"Dataset inconnu : {name}. Choisir parmi 'voc2011', 'nyud', 'siftflow'.")
+        raise ValueError(
+            f"Dataset inconnu : {name}. Choisir parmi 'voc2011', 'voc_sbd', 'nyud', 'siftflow'."
+        )
 
     train_loader = DataLoader(train_ds, batch_size=batch_size, shuffle=True,
                               num_workers=num_workers, pin_memory=True)
