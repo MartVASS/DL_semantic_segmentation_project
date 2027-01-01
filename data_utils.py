@@ -115,7 +115,7 @@ def get_dataloaders(name, batch_size=4, num_workers=2, voc_size=(256, 256)):
             root="/content/data/sbd",
             image_set="train",
             mode="segmentation",
-            download=True,
+            download=False,
             transforms=both_tf,
         )
 
