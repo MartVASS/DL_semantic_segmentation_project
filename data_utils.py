@@ -97,17 +97,18 @@ def get_dataloaders(name, batch_size=4, num_workers=2, voc_size=(256, 256)):
         num_classes = 21
 
     elif name == "voc_sbd":
-        # Transformations alignées sur voc_size (H, W) et normalisation ImageNet
         img_tf = transforms.Compose([
             transforms.Resize(voc_size, interpolation=transforms.InterpolationMode.BILINEAR),
             transforms.ToTensor(),
             transforms.Normalize(mean=IMAGENET_MEAN, std=IMAGENET_STD),
         ])
 
-        def mask_tf(mask):
+        def both_tf(img, mask):
+            img = img_tf(img)
             h, w = voc_size
             mask = mask.resize((w, h), resample=Image.NEAREST)
-            return torch.as_tensor(np.array(mask), dtype=torch.long)
+            mask = torch.as_tensor(np.array(mask), dtype=torch.long)
+            return img, mask
 
         # Entraînement : 8 498 images de SBD (téléchargé en local sur Colab)
         train_ds = SBDataset(
@@ -115,8 +116,7 @@ def get_dataloaders(name, batch_size=4, num_workers=2, voc_size=(256, 256)):
             image_set="train",
             mode="segmentation",
             download=True,
-            transform=img_tf,
-            target_transform=mask_tf,
+            transforms=both_tf,
         )
 
         # Validation : VOC 2011 val (pour comparer directement avec tes scores précédents)
